@@ -6,9 +6,24 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Blog Admin | Yuvaraj Desai</title>
   <link rel="icon" href="/images/favicon.svg" type="image/svg+xml">
-  <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
 </head>
 <body>
+  <script>window.CMS_MANUAL_INIT = true;</script>
   <script src="https://unpkg.com/decap-cms@^3.0.0/dist/decap-cms.js"></script>
+  <script>
+    // Log in with GitHub through this site's own /api/auth (Vercel functions).
+    // base_url follows whatever address the site is opened on (vercel.app or the custom domain).
+    CMS.init({
+      config: {
+        backend: {
+          name: 'github',
+          repo: 'rohit-thakur04/yuvraaj_portfolio',
+          branch: 'master',
+          base_url: window.location.origin,
+          auth_endpoint: 'api/auth'
+        }
+      }
+    });
+  </script>
 </body>
 </html>

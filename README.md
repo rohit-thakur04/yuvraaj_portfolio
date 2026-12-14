@@ -28,18 +28,24 @@ The illustrations are lightweight SVGs; any of them can be swapped for a real ph
 1. Replace `https://www.yuvarajdesai.com` with the real domain in every `*.html` file, `robots.txt`, `sitemap.xml` and `admin/config.yml` (a project-wide find & replace).
 2. Submit `sitemap.xml` in Google Search Console.
 
-## Blog editor setup (one time, free on Netlify)
-1. Put this folder in a GitHub repository (branch `main`).
-2. On Netlify: **Add new site → Import from Git** → choose the repo. Leave the build command empty and set the publish directory to `/`.
-3. Go to **Site configuration → Identity → Enable Identity**.
-4. Under Identity, set **Registration → Invite only**, then under **Services** click **Enable Git Gateway**.
-5. Under **Identity → Invite users**, invite the client's email address.
+## Blog editor setup (Vercel + GitHub login, one time)
+1. GitHub → **Settings → Developer settings → OAuth Apps → New OAuth App**
+   - Homepage URL: `https://<your-site>.vercel.app`
+   - Authorization callback URL: `https://<your-site>.vercel.app/api/callback`
+   - Copy the **Client ID** and generate a **Client secret**.
+2. Vercel → project → **Settings → Environment Variables**, add:
+   - `OAUTH_GITHUB_CLIENT_ID` = the Client ID
+   - `OAUTH_GITHUB_CLIENT_SECRET` = the Client secret
+   then **Redeploy**.
+3. Whoever writes posts needs a GitHub account with write access to the repo
+   (repo → Settings → Collaborators → add the client).
+4. When a custom domain is added, update both URLs in the GitHub OAuth App.
 
 ## How the client writes a post
-1. Open `https://<domain>/admin` and log in.
+1. Open `https://<domain>/admin` and click **Login with GitHub**.
 2. Open **Blog → Blog Posts**, then click **Add Post**.
 3. Fill in the Title, Slug (for example `agricultural-land-in-ratnagiri`), Date, Cover Image, Short Summary, SEO Keywords and Article.
-4. Click **Publish**. The post goes live at `/blog/post.html?slug=agricultural-land-in-ratnagiri` within about a minute.
+4. Click **Publish**. Decap commits it to GitHub, Vercel redeploys, and the post is live at `/blog/post.html?slug=agricultural-land-in-ratnagiri` within about a minute.
 5. To hide a post without deleting it, tick **Hide (draft)**.
 
 Note on local preview: all pages and links work by double-clicking `index.html`. Only the blog

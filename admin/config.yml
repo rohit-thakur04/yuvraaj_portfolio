@@ -1,8 +1,11 @@
 # Decap CMS configuration – blog editor at /admin
-# Works with Netlify hosting + Netlify Identity + Git Gateway (see README.md).
+# Hosted on Vercel: login is "Login with GitHub" through /api/auth + /api/callback.
+# (admin/index.html also sets base_url to the current site address.)
 backend:
-  name: git-gateway
-  branch: main
+  name: github
+  repo: rohit-thakur04/yuvraaj_portfolio
+  branch: master
+  auth_endpoint: api/auth
 
 site_url: https://www.yuvarajdesai.com
 display_url: https://www.yuvarajdesai.com
