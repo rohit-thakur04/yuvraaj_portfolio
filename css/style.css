@@ -798,6 +798,19 @@ blockquote cite { display: block; margin-top: .8rem; font-family: var(--sans); f
   .acq-media { margin: -2rem -1.5rem 1.5rem; }
 }
 
+/* Video (vlog) */
+.video-embed { position: relative; aspect-ratio: 16 / 9; background: #000; border-radius: var(--radius); overflow: hidden; }
+.video-embed iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.article-video { margin: 2rem 0; box-shadow: var(--shadow); }
+.post-card-img { position: relative; }
+.play-badge {
+  position: absolute; left: 50%; top: 50%; width: 62px; height: 62px; margin: -31px 0 0 -31px;
+  border-radius: 50%; background: rgba(92,26,34,.9); border: 2px solid var(--gold-light);
+  transition: transform .35s var(--ease), background-color .35s var(--ease);
+}
+.play-badge::after { content: ""; position: absolute; left: 24px; top: 18px; border-left: 18px solid #fff; border-top: 11px solid transparent; border-bottom: 11px solid transparent; }
+.post-card:hover .play-badge { transform: scale(1.1); background: var(--gold); }
+
 /* =========================================================
    REVEAL ON SCROLL (IntersectionObserver, GPU friendly)
    ========================================================= */

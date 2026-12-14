@@ -2,12 +2,6 @@
 (function () {
   'use strict';
 
-  /* Login/invite links for the blog editor land on the homepage – send them to /admin */
-  if (/(invite|recovery|confirmation|email_change)_token=/.test(location.hash)) {
-    location.replace('/admin/' + location.hash);
-    return;
-  }
-
   /* ---------- Header style: toggled by IntersectionObserver ---------- */
   var header = document.getElementById('site-header');
   var sentinel = document.getElementById('top-sentinel');

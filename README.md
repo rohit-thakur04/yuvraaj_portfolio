@@ -13,10 +13,11 @@ faq/index.html             FAQ               → /faq/
 contact/index.html         Contact           → /contact/
 blog/index.html            Blog list         → /blog/
 blog/post.html             Single article    → /blog/post.html?slug=<slug>
-admin/                     Blog editor (Decap CMS) → /admin
-content/posts.json         All blog posts (written by the editor)
+admin/                     Blog Manager (password protected) → /admin
+api/                       Vercel functions: posts, admin, image uploads
+content/posts.json         Starter posts (used until the first post is saved)
+js/video.js                YouTube / Vimeo embed helper
 images/scenes/*.svg        Illustrations (land categories, Konkan map, records, sunset banner)
-images/blog/               Images uploaded from the blog editor
 css/style.css, js/main.js, js/blog.js, robots.txt, sitemap.xml
 ```
 
@@ -28,27 +29,16 @@ The illustrations are lightweight SVGs; any of them can be swapped for a real ph
 1. Replace `https://www.yuvarajdesai.com` with the real domain in every `*.html` file, `robots.txt`, `sitemap.xml` and `admin/config.yml` (a project-wide find & replace).
 2. Submit `sitemap.xml` in Google Search Console.
 
-## Blog editor setup (Vercel + GitHub login, one time)
-1. GitHub → **Settings → Developer settings → OAuth Apps → New OAuth App**
-   - Homepage URL: `https://<your-site>.vercel.app`
-   - Authorization callback URL: `https://<your-site>.vercel.app/api/callback`
-   - Copy the **Client ID** and generate a **Client secret**.
-2. Vercel → project → **Settings → Environment Variables**, add:
-   - `OAUTH_GITHUB_CLIENT_ID` = the Client ID
-   - `OAUTH_GITHUB_CLIENT_SECRET` = the Client secret
-   then **Redeploy**.
-3. Whoever writes posts needs a GitHub account with write access to the repo
-   (repo → Settings → Collaborators → add the client).
-4. When a custom domain is added, update both URLs in the GitHub OAuth App.
+## Blog Manager setup on Vercel (one time)
+1. Vercel → project → **Storage** → **Create Database** → **Upstash for Redis** (free plan) → connect it to this project.
+   This adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` automatically.
+2. Vercel → project → **Settings → Environment Variables** → add `ADMIN_PASSWORD` = a strong password.
+3. **Deployments → ⋯ → Redeploy**.
 
-## How the client writes a post
-1. Open `https://<domain>/admin` and click **Login with GitHub**.
-2. Open **Blog → Blog Posts**, then click **Add Post**.
-3. Fill in the Title, Slug (for example `agricultural-land-in-ratnagiri`), Date, Cover Image, Short Summary, SEO Keywords and Article.
-4. Click **Publish**. Decap commits it to GitHub, Vercel redeploys, and the post is live at `/blog/post.html?slug=agricultural-land-in-ratnagiri` within about a minute.
-5. To hide a post without deleting it, tick **Hide (draft)**.
-
-Note on local preview: all pages and links work by double-clicking `index.html`. Only the blog
-articles (the Blog page and the "Latest Land Insights" section on Home) need a web server, because
-browsers block reading `content/posts.json` from `file://`. Run `npx serve` (or any web server) in this folder
-to preview them; on the real hosting they work automatically.
+## Writing a post or vlog
+1. Open `https://<domain>/admin` and enter the password.
+2. Click **+ New Post**. Fill in the title (the slug is created automatically), summary, article text,
+   cover photo (upload or link) and, for a vlog, a YouTube or Vimeo link.
+3. Choose **Published** or **Draft** and click **Save Post**. It is live immediately at
+   `/blog/post.html?slug=<slug>`, with no redeploy needed.
+4. Edit or delete any post from the **All Posts** list.

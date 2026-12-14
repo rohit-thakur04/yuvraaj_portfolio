@@ -4,28 +4,173 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>Blog Admin | Yuvaraj Desai</title>
+  <title>Blog Manager | Yuvaraj Desai</title>
   <link rel="icon" href="/images/favicon.svg" type="image/svg+xml">
-  <!-- absolute path so the config loads from both /admin and /admin/ -->
-  <link href="/admin/config.yml" type="text/yaml" rel="cms-config-url">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Mulish:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/admin/admin.css">
 </head>
-<body>
-  <script>window.CMS_MANUAL_INIT = true;</script>
-  <script src="https://unpkg.com/decap-cms@^3.0.0/dist/decap-cms.js"></script>
-  <script>
-    // Log in with GitHub through this site's own /api/auth (Vercel functions).
-    // base_url follows whatever address the site is opened on (vercel.app or the custom domain).
-    CMS.init({
-      config: {
-        backend: {
-          name: 'github',
-          repo: 'rohit-thakur04/yuvraaj_portfolio',
-          branch: 'master',
-          base_url: window.location.origin,
-          auth_endpoint: 'api/auth'
-        }
-      }
-    });
-  </script>
+<body class="admin">
+
+  <!-- ============ LOGIN ============ -->
+  <section id="view-login" class="adm-login">
+    <form id="login-form" class="adm-card adm-login-card">
+      <span class="brand-mark" aria-hidden="true">YD</span>
+      <h1>Blog Manager</h1>
+      <p class="adm-muted">Enter the admin password to add or edit blog posts and videos.</p>
+      <label for="pw">Password</label>
+      <input id="pw" type="password" autocomplete="current-password" required>
+      <p class="adm-error" id="login-error" hidden></p>
+      <button class="btn btn-gold btn-block" type="submit"><span>Sign In</span></button>
+      <a class="adm-back" href="/">&larr; Back to website</a>
+    </form>
+  </section>
+
+  <!-- ============ APP ============ -->
+  <div id="view-app" hidden>
+    <header class="adm-bar">
+      <div class="adm-bar-inner">
+        <a href="/admin" class="brand light"><span class="brand-mark" aria-hidden="true">YD</span>
+          <span class="brand-text"><strong>Blog Manager</strong><small>Yuvaraj Desai</small></span></a>
+        <nav class="adm-bar-actions">
+          <a href="/blog/index.html" target="_blank" rel="noopener" class="adm-link">View Blog &nearr;</a>
+          <button type="button" class="adm-link" id="logout">Sign out</button>
+        </nav>
+      </div>
+    </header>
+
+    <main class="adm-main">
+      <p class="adm-banner" id="banner" hidden></p>
+
+      <!-- ---------- LIST ---------- -->
+      <section id="view-list">
+        <div class="adm-head">
+          <div>
+            <h2>All Posts</h2>
+            <p class="adm-muted" id="post-count">Loading…</p>
+          </div>
+          <button class="btn btn-gold" id="new-post" type="button"><span>+ New Post</span></button>
+        </div>
+        <div class="adm-card adm-table-wrap">
+          <table class="adm-table">
+            <thead><tr><th>Title</th><th>Date</th><th>Status</th><th class="r">Actions</th></tr></thead>
+            <tbody id="post-rows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ---------- EDITOR ---------- -->
+      <section id="view-editor" hidden>
+        <div class="adm-head">
+          <div>
+            <button type="button" class="adm-link" id="back-to-list">&larr; All posts</button>
+            <h2 id="editor-title">New Post</h2>
+          </div>
+          <div class="adm-head-actions">
+            <a id="view-live" class="btn btn-outline-dark" target="_blank" rel="noopener" hidden><span>View Post</span></a>
+            <button class="btn btn-gold" type="submit" form="post-form" id="save-btn"><span>Save Post</span></button>
+          </div>
+        </div>
+
+        <form id="post-form" class="adm-grid" novalidate>
+          <div class="adm-col">
+            <div class="adm-card">
+              <div class="f">
+                <label for="f-title">Title *</label>
+                <input id="f-title" required maxlength="200" placeholder="e.g. Buying Agricultural Land in Ratnagiri">
+              </div>
+              <div class="f">
+                <label for="f-slug">Slug (web address) *</label>
+                <div class="slug-row"><span class="slug-prefix">/blog/post.html?slug=</span><input id="f-slug" required maxlength="120" placeholder="buying-agricultural-land-in-ratnagiri"></div>
+                <small class="adm-muted">Created from the title automatically. Lowercase letters, numbers and hyphens only.</small>
+              </div>
+              <div class="f">
+                <label for="f-excerpt">Short summary <span class="adm-muted">(shown on the blog list and in Google)</span></label>
+                <textarea id="f-excerpt" rows="2" maxlength="400"></textarea>
+              </div>
+            </div>
+
+            <div class="adm-card">
+              <div class="f">
+                <label for="f-body">Article</label>
+                <div class="md-toolbar" role="toolbar" aria-label="Formatting">
+                  <button type="button" data-md="h2" title="Heading">H2</button>
+                  <button type="button" data-md="h3" title="Sub-heading">H3</button>
+                  <button type="button" data-md="b" title="Bold"><b>B</b></button>
+                  <button type="button" data-md="i" title="Italic"><i>I</i></button>
+                  <button type="button" data-md="ul" title="Bullet list">&bull; List</button>
+                  <button type="button" data-md="link" title="Link">Link</button>
+                  <button type="button" data-md="img" title="Insert photo">Photo</button>
+                  <button type="button" id="toggle-preview" class="md-preview-btn">Preview</button>
+                </div>
+                <textarea id="f-body" rows="18" placeholder="Write your article here…"></textarea>
+                <div id="body-preview" class="article-body adm-preview" hidden></div>
+                <small class="adm-muted">Tip: leave an empty line between paragraphs.</small>
+              </div>
+            </div>
+          </div>
+
+          <aside class="adm-col">
+            <div class="adm-card">
+              <div class="f-row">
+                <div class="f">
+                  <label for="f-date">Publish date</label>
+                  <input id="f-date" type="date">
+                </div>
+                <div class="f">
+                  <label for="f-status">Status</label>
+                  <select id="f-status"><option value="published">Published</option><option value="draft">Draft (hidden)</option></select>
+                </div>
+              </div>
+            </div>
+
+            <div class="adm-card">
+              <label>Cover photo</label>
+              <div class="cover-box" id="cover-box">
+                <img id="cover-preview" alt="" hidden>
+                <span id="cover-empty" class="adm-muted">No photo</span>
+              </div>
+              <div class="cover-actions">
+                <label class="btn btn-outline-dark btn-sm file-btn"><span>Upload Photo</span><input type="file" id="cover-file" accept="image/*" hidden></label>
+                <button type="button" class="adm-link" id="cover-remove">Remove</button>
+              </div>
+              <div class="f">
+                <label for="f-cover">…or paste an image link</label>
+                <input id="f-cover" placeholder="https://…">
+              </div>
+              <div class="f">
+                <label for="f-cover-alt">Photo description <span class="adm-muted">(for Google)</span></label>
+                <input id="f-cover-alt" maxlength="200">
+              </div>
+            </div>
+
+            <div class="adm-card">
+              <div class="f">
+                <label for="f-video">Video (vlog) link</label>
+                <input id="f-video" placeholder="YouTube or Vimeo link">
+                <small class="adm-muted">Paste a YouTube or Vimeo link; it is shown at the top of the post.</small>
+              </div>
+              <div class="video-embed" id="video-preview" hidden></div>
+            </div>
+
+            <div class="adm-card">
+              <div class="f">
+                <label for="f-keywords">SEO keywords <span class="adm-muted">(comma separated)</span></label>
+                <textarea id="f-keywords" rows="3" maxlength="500" placeholder="agricultural land Ratnagiri, sea touch land Konkan"></textarea>
+              </div>
+            </div>
+          </aside>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <div class="adm-toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js" defer></script>
+  <script src="/js/video.js" defer></script>
+  <script src="/admin/admin.js" defer></script>
 </body>
 </html>

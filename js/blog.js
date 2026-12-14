@@ -1,4 +1,5 @@
-/* Blog renderer – reads content/posts.json (edited by the client in /admin)
+/* Blog renderer – posts come from /api/posts (managed in the Blog Manager at /admin);
+   falls back to content/posts.json (starter posts) when the API is not available.
    Containers:
      <div data-blog="list"   data-src="../content/posts.json" data-link="post.html">
      <div data-blog="teaser" data-src="content/posts.json"    data-link="blog/post.html" data-limit="3">
@@ -35,10 +36,18 @@
     return new URL(path.replace(/^\//, ''), siteRoot).href;
   }
 
+  function getJSON(url) {
+    return fetch(url, { cache: 'no-cache' }).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      return r.json();
+    });
+  }
+
   function getPosts(src) {
     siteRoot = new URL('../', new URL(src, location.href)).href;
-    return fetch(src, { cache: 'no-cache' })
-      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    var fromApi = location.protocol === 'file:' ? Promise.reject() : getJSON(siteRoot + 'api/posts');
+    return fromApi
+      .catch(function () { return getJSON(src); })
       .then(function (data) {
         return (data.posts || [])
           .filter(function (p) { return p && p.title && !p.draft; })
@@ -47,18 +56,23 @@
       });
   }
 
+  function video(p) {
+    return p.video && window.videoInfo ? window.videoInfo(p.video) : null;
+  }
+
   function card(p, link) {
     var url = link + '?slug=' + encodeURIComponent(p.slug);
-    var img = p.cover
-      ? '<div class="post-card-img"><img src="' + esc(asset(p.cover)) + '" alt="' + esc(p.cover_alt || p.title) + '" loading="lazy" decoding="async"></div>'
-      : '<div class="post-card-img"><img src="' + esc(asset('/images/scenes/panorama.svg')) + '" alt="" loading="lazy" decoding="async"></div>';
+    var v = video(p);
+    var src = p.cover ? asset(p.cover) : (v && v.thumb) ? v.thumb : asset('/images/scenes/panorama.svg');
+    var img = '<div class="post-card-img' + (v ? ' has-video' : '') + '"><img src="' + esc(src) + '" alt="' + esc(p.cover ? (p.cover_alt || p.title) : '') + '" loading="lazy" decoding="async">' +
+      (v ? '<span class="play-badge" aria-hidden="true"></span>' : '') + '</div>';
     return '<article class="post-card">' +
       '<a href="' + url + '" class="post-card-link" aria-label="' + esc(p.title) + '">' + img + '</a>' +
       '<div class="post-card-body">' +
-        '<p class="post-meta"><time datetime="' + esc(p.date) + '">' + fmtDate(p.date) + '</time> &middot; ' + readTime(p.body) + '</p>' +
+        '<p class="post-meta"><time datetime="' + esc(p.date) + '">' + fmtDate(p.date) + '</time> &middot; ' + (v ? 'Video' : readTime(p.body)) + '</p>' +
         '<h3><a href="' + url + '">' + esc(p.title) + '</a></h3>' +
         '<p>' + esc(p.excerpt) + '</p>' +
-        '<a href="' + url + '" class="read-more">Read Article <span aria-hidden="true">&rarr;</span></a>' +
+        '<a href="' + url + '" class="read-more">' + (v && !p.body ? 'Watch Video' : 'Read Article') + ' <span aria-hidden="true">&rarr;</span></a>' +
       '</div></article>';
   }
 
@@ -88,7 +102,8 @@
       }
 
       var pageUrl = location.origin + location.pathname + '?slug=' + encodeURIComponent(p.slug);
-      var absCover = p.cover ? asset(p.cover) : '';
+      var v = video(p);
+      var absCover = p.cover ? asset(p.cover) : (v && v.thumb) || '';
 
       // ---- SEO for this article ----
       document.title = p.title + ' | Yuvaraj Desai – Land Consultant';
@@ -114,7 +129,11 @@
         image: absCover || undefined,
         mainEntityOfPage: pageUrl,
         author: { '@type': 'Person', name: 'Yuvaraj Desai' },
-        publisher: { '@type': 'Person', name: 'Yuvaraj Desai' }
+        publisher: { '@type': 'Person', name: 'Yuvaraj Desai' },
+        video: v ? {
+          '@type': 'VideoObject', name: p.title, description: p.excerpt || p.title,
+          thumbnailUrl: v.thumb || absCover || undefined, uploadDate: p.date, embedUrl: v.embed, contentUrl: v.watch
+        } : undefined
       });
       document.head.appendChild(ld);
 
@@ -124,11 +143,12 @@
 
       el.innerHTML =
         '<header class="article-head">' +
-          '<p class="post-meta"><time datetime="' + esc(p.date) + '">' + fmtDate(p.date) + '</time> &middot; ' + readTime(p.body) + ' &middot; By Yuvaraj Desai</p>' +
+          '<p class="post-meta"><time datetime="' + esc(p.date) + '">' + fmtDate(p.date) + '</time> &middot; ' + (v && !p.body ? 'Video' : readTime(p.body)) + ' &middot; By Yuvaraj Desai</p>' +
           '<h1>' + esc(p.title) + '</h1>' +
           (p.excerpt ? '<p class="article-lead">' + esc(p.excerpt) + '</p>' : '') +
         '</header>' +
-        (p.cover ? '<figure class="article-cover"><img src="' + esc(absCover) + '" alt="' + esc(p.cover_alt || p.title) + '" decoding="async"></figure>' : '') +
+        (v ? '<div class="video-embed article-video">' + window.videoIframe(v, p.title) + '</div>'
+           : p.cover ? '<figure class="article-cover"><img src="' + esc(absCover) + '" alt="' + esc(p.cover_alt || p.title) + '" decoding="async"></figure>' : '') +
         '<div class="article-body">' + body + '</div>';
 
       // images added inside the article body by the editor
