@@ -1,5 +1,4 @@
-/* Blog renderer – posts come from /api/posts (managed in the Blog Manager at /admin);
-   falls back to content/posts.json (starter posts) when the API is not available.
+/* Blog renderer – reads content/posts.json (written by the Blog Manager at /admin)
    Containers:
      <div data-blog="list"   data-src="../content/posts.json" data-link="post.html">
      <div data-blog="teaser" data-src="content/posts.json"    data-link="blog/post.html" data-limit="3">
@@ -45,9 +44,7 @@
 
   function getPosts(src) {
     siteRoot = new URL('../', new URL(src, location.href)).href;
-    var fromApi = location.protocol === 'file:' ? Promise.reject() : getJSON(siteRoot + 'api/posts');
-    return fromApi
-      .catch(function () { return getJSON(src); })
+    return getJSON(src)
       .then(function (data) {
         return (data.posts || [])
           .filter(function (p) { return p && p.title && !p.draft; })

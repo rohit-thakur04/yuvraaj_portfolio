@@ -8,6 +8,7 @@
   var posts = [];
   var editing = null;        // original slug of the post being edited (null = new)
   var slugTouched = false;
+  var localImages = {};      // freshly uploaded photos, shown before the site redeploys
 
   /* ---------- helpers ---------- */
   function esc(s) {
@@ -60,7 +61,7 @@
     $('view-app').hidden = false;
     var b = $('banner');
     if (!storageOk) {
-      b.innerHTML = '<strong>Storage not connected yet.</strong> You can look around, but saving will not work until a free Upstash Redis database is connected in Vercel → Storage, followed by a redeploy.';
+      b.innerHTML = '<strong>Saving is not set up yet.</strong> Add the <code>GITHUB_TOKEN</code> environment variable in Vercel (see README), then redeploy.';
       b.hidden = false;
     } else {
       b.hidden = true;
@@ -132,7 +133,7 @@
     if (del) {
       var p = posts.filter(function (x) { return x.slug === del.dataset.del; })[0];
       if (p && confirm('Delete “' + p.title + '”? This cannot be undone.')) {
-        api('delete', { slug: p.slug }).then(function () { toast('Post deleted'); loadList(); })
+        api('delete', { slug: p.slug }).then(function () { toast('Post deleted. The blog updates in about a minute.'); loadList(); })
           .catch(function (ex) { toast(ex.message, true); });
       }
     }
@@ -194,7 +195,7 @@
     var img = $('cover-preview');
     img.hidden = !url;
     $('cover-empty').hidden = Boolean(url);
-    if (url) img.src = url;
+    if (url) img.src = localImages[url] || url;
   }
   F.cover.addEventListener('input', updateCover);
   $('cover-remove').addEventListener('click', function () { F.cover.value = ''; dirty = true; updateCover(); });
@@ -222,9 +223,12 @@
   function uploadImage(file) {
     if (!/^image\//.test(file.type)) { toast('Please choose an image file.', true); return Promise.reject(); }
     toast('Uploading photo…');
+    var local;
     return resize(file, 1600).then(function (dataUrl) {
+      local = dataUrl;
       return api('upload', { dataUrl: dataUrl });
     }).then(function (j) {
+      localImages[j.url] = local;
       toast('Photo uploaded');
       return j.url;
     }).catch(function (ex) {
@@ -301,7 +305,14 @@
     $('body-preview').hidden = !on;
     F.body.hidden = on;
     $('toggle-preview').textContent = on ? 'Edit' : 'Preview';
-    if (on) $('body-preview').innerHTML = window.marked ? window.marked.parse(F.body.value || '*Nothing written yet.*') : esc(F.body.value);
+    if (on) {
+      var box = $('body-preview');
+      box.innerHTML = window.marked ? window.marked.parse(F.body.value || '*Nothing written yet.*') : esc(F.body.value);
+      box.querySelectorAll('img').forEach(function (im) {
+        var src = im.getAttribute('src');
+        if (localImages[src]) im.src = localImages[src];
+      });
+    }
   }
   $('toggle-preview').addEventListener('click', function () { setPreviewMode(F.body.hidden === false); });
 
@@ -322,7 +333,7 @@
       dirty = false;
       $('editor-title').textContent = 'Edit Post';
       updateLiveLink(j.post.draft ? null : j.post.slug);
-      toast(j.post.draft ? 'Saved as draft' : 'Published! It is live on the blog now.');
+      toast(j.post.draft ? 'Saved as draft.' : 'Published! It will appear on the blog in about a minute.');
     }).catch(function (ex) {
       toast(ex.message, true);
     }).then(function () { btn.disabled = false; });

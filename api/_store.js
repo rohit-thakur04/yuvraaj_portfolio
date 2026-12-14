@@ -1,67 +1,73 @@
-// Shared storage helper (not a public route – files starting with "_" are ignored by Vercel).
-// Storage: Upstash Redis (free) connected from Vercel → Storage / Marketplace.
-// Vercel adds the env vars automatically: KV_REST_API_URL + KV_REST_API_TOKEN
-// (or UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN).
+// Shared helper (not a public route – files starting with "_" are ignored by Vercel).
+// No database: posts live in content/posts.json and photos in images/blog/ inside the GitHub repo.
+// Saving commits the file through the GitHub API; Vercel redeploys automatically (about a minute).
+//
+// Vercel environment variables:
+//   GITHUB_TOKEN   – fine-grained token with "Contents: Read and write" on this repo (required)
+//   GITHUB_REPO    – optional, default "rohit-thakur04/yuvraaj_portfolio"
+//   GITHUB_BRANCH  – optional, default "master"
 
-const URL_ = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-const TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-
-const POSTS_KEY = 'blog:posts';
+const TOKEN = process.env.GITHUB_TOKEN;
+const REPO = process.env.GITHUB_REPO || 'rohit-thakur04/yuvraaj_portfolio';
+const BRANCH = process.env.GITHUB_BRANCH || 'master';
+const POSTS_PATH = 'content/posts.json';
 
 function storageReady() {
-  return Boolean(URL_ && TOKEN);
+  return Boolean(TOKEN);
 }
 
-async function redis(command) {
-  if (!storageReady()) throw new Error('STORAGE_NOT_CONNECTED');
-  const r = await fetch(URL_, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(command),
+async function gh(path, options = {}) {
+  if (!TOKEN) throw new Error('GITHUB_TOKEN is not set in Vercel → Settings → Environment Variables.');
+  const r = await fetch(`https://api.github.com/repos/${REPO}/contents/${path}`, {
+    ...options,
+    headers: {
+      Authorization: `Bearer ${TOKEN}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'yd-blog-manager',
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+    },
   });
-  const data = await r.json();
-  if (data.error) throw new Error(data.error);
-  return data.result;
-}
-
-function siteOrigin(req) {
-  const proto = req.headers['x-forwarded-proto'] || 'https';
-  const host = req.headers['x-forwarded-host'] || req.headers.host;
-  return `${proto}://${host}`;
-}
-
-// Starter posts shipped with the site (content/posts.json) are used until the first save.
-async function seedPosts(req) {
-  try {
-    const r = await fetch(`${siteOrigin(req)}/content/posts.json`);
-    if (!r.ok) return [];
-    const data = await r.json();
-    return Array.isArray(data.posts) ? data.posts : [];
-  } catch (e) {
-    return [];
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const err = new Error(data.message || `GitHub error ${r.status}`);
+    err.status = r.status;
+    throw err;
   }
+  return data;
 }
 
-async function readPosts(req) {
-  if (!storageReady()) return seedPosts(req);
-  const raw = await redis(['GET', POSTS_KEY]);
-  if (raw == null) return seedPosts(req);
-  try { return JSON.parse(raw); } catch (e) { return []; }
+// Always read the latest version from GitHub (the deployed copy may be a minute behind).
+async function readPosts() {
+  const file = await gh(`${POSTS_PATH}?ref=${encodeURIComponent(BRANCH)}`);
+  const json = JSON.parse(Buffer.from(file.content || '', 'base64').toString('utf8') || '{"posts":[]}');
+  return { posts: Array.isArray(json.posts) ? json.posts : [], sha: file.sha };
 }
 
-async function writePosts(posts) {
-  await redis(['SET', POSTS_KEY, JSON.stringify(posts)]);
+async function writePosts(posts, sha, message) {
+  const content = Buffer.from(JSON.stringify({ posts }, null, 2) + '\n', 'utf8').toString('base64');
+  await gh(POSTS_PATH, {
+    method: 'PUT',
+    body: JSON.stringify({ message, content, sha, branch: BRANCH }),
+  });
+}
+
+async function writeImage(path, base64, message) {
+  await gh(path, {
+    method: 'PUT',
+    body: JSON.stringify({ message, content: base64, branch: BRANCH }),
+  });
 }
 
 function sortPosts(posts) {
   return posts.slice().sort((a, b) => new Date(b.date) - new Date(a.date));
 }
 
-function send(res, status, body, headers = {}) {
+function send(res, status, body) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  Object.entries(headers).forEach(([k, v]) => res.setHeader(k, v));
+  res.setHeader('Cache-Control', 'no-store');
   res.end(JSON.stringify(body));
 }
 
-module.exports = { redis, storageReady, readPosts, writePosts, sortPosts, send };
+module.exports = { storageReady, readPosts, writePosts, writeImage, sortPosts, send };

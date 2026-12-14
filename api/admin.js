@@ -1,7 +1,7 @@
 // Private: POST /api/admin – used only by the Blog Manager page (/admin).
 // Protected by the ADMIN_PASSWORD environment variable (set in Vercel).
 const crypto = require('crypto');
-const { redis, storageReady, readPosts, writePosts, sortPosts, send } = require('./_store');
+const { storageReady, readPosts, writePosts, writeImage, sortPosts, send } = require('./_store');
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const MAX_IMAGE_CHARS = 1400000; // ~1 MB image after base64
@@ -30,13 +30,11 @@ function cleanPost(p) {
     keywords: str(p.keywords, 500),
     body: str(p.body, 100000),
     draft: Boolean(p.draft),
-    updated: new Date().toISOString(),
   };
 }
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
-  res.setHeader('Cache-Control', 'no-store');
 
   if (!process.env.ADMIN_PASSWORD) {
     return send(res, 500, { error: 'ADMIN_PASSWORD is not set in Vercel → Settings → Environment Variables.' });
@@ -52,12 +50,13 @@ module.exports = async (req, res) => {
   if (action === 'login') return send(res, 200, { ok: true, storage: storageReady() });
 
   if (!storageReady()) {
-    return send(res, 500, { error: 'Storage is not connected. In Vercel open Storage → Create → Upstash Redis (free) and connect it to this project, then redeploy.' });
+    return send(res, 500, { error: 'GITHUB_TOKEN is not set in Vercel → Settings → Environment Variables, so posts cannot be saved yet.' });
   }
 
   try {
     if (action === 'list') {
-      return send(res, 200, { posts: sortPosts(await readPosts(req)) });
+      const { posts } = await readPosts();
+      return send(res, 200, { posts: sortPosts(posts) });
     }
 
     if (action === 'save') {
@@ -67,34 +66,41 @@ module.exports = async (req, res) => {
       if (!SLUG_RE.test(post.slug)) return send(res, 400, { error: 'Slug may only contain lowercase letters, numbers and hyphens.' });
       if (!post.body && !post.video) return send(res, 400, { error: 'Add article text or a video link.' });
 
-      const posts = await readPosts(req);
+      const { posts, sha } = await readPosts();
       const clash = posts.find((p) => p.slug === post.slug && p.slug !== original);
       if (clash) return send(res, 400, { error: `Another post already uses the slug "${post.slug}".` });
 
       const idx = original ? posts.findIndex((p) => p.slug === original) : -1;
       if (idx >= 0) posts[idx] = post; else posts.push(post);
-      await writePosts(posts);
+      await writePosts(sortPosts(posts), sha, `Blog: ${idx >= 0 ? 'update' : 'add'} "${post.title}"`);
       return send(res, 200, { ok: true, post });
     }
 
     if (action === 'delete') {
       const slug = str(body.slug, 120);
-      const posts = await readPosts(req);
-      await writePosts(posts.filter((p) => p.slug !== slug));
+      const { posts, sha } = await readPosts();
+      const gone = posts.find((p) => p.slug === slug);
+      if (!gone) return send(res, 200, { ok: true });
+      await writePosts(posts.filter((p) => p.slug !== slug), sha, `Blog: delete "${gone.title}"`);
       return send(res, 200, { ok: true });
     }
 
     if (action === 'upload') {
-      const dataUrl = String(body.dataUrl || '');
-      if (!/^data:image\/(jpeg|png|webp|gif);base64,/.test(dataUrl)) return send(res, 400, { error: 'Only JPG, PNG, WEBP or GIF images.' });
-      if (dataUrl.length > MAX_IMAGE_CHARS) return send(res, 400, { error: 'Image is too large (max about 1 MB).' });
-      const id = crypto.randomBytes(12).toString('hex');
-      await redis(['SET', `blog:img:${id}`, dataUrl]);
-      return send(res, 200, { url: `/api/image?id=${id}` });
+      const m = /^data:image\/(jpeg|png|webp|gif);base64,([A-Za-z0-9+/=]+)$/.exec(String(body.dataUrl || ''));
+      if (!m) return send(res, 400, { error: 'Only JPG, PNG, WEBP or GIF images.' });
+      if (m[2].length > MAX_IMAGE_CHARS) return send(res, 400, { error: 'Image is too large (max about 1 MB).' });
+      const ext = m[1] === 'jpeg' ? 'jpg' : m[1];
+      const name = `${new Date().toISOString().slice(0, 10)}-${crypto.randomBytes(5).toString('hex')}.${ext}`;
+      await writeImage(`images/blog/${name}`, m[2], `Blog: upload image ${name}`);
+      return send(res, 200, { url: `/images/blog/${name}` });
     }
 
     return send(res, 400, { error: 'Unknown action.' });
   } catch (e) {
+    if (e.status === 409) return send(res, 409, { error: 'The blog was changed at the same moment. Please click Save again.' });
+    if (e.status === 401 || e.status === 403 || e.status === 404) {
+      return send(res, 500, { error: 'GitHub refused access – check that GITHUB_TOKEN has "Contents: Read and write" permission on the repository.' });
+    }
     return send(res, 500, { error: 'Server error: ' + e.message });
   }
 };
