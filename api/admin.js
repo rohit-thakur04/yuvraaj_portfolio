@@ -98,8 +98,14 @@ module.exports = async (req, res) => {
     return send(res, 400, { error: 'Unknown action.' });
   } catch (e) {
     if (e.status === 409) return send(res, 409, { error: 'The blog was changed at the same moment. Please click Save again.' });
-    if (e.status === 401 || e.status === 403 || e.status === 404) {
-      return send(res, 500, { error: 'GitHub refused access – check that GITHUB_TOKEN has "Contents: Read and write" permission on the repository.' });
+    if (e.status === 401) {
+      return send(res, 500, { error: 'GitHub says the token is invalid or expired (401). Create/regenerate the token, update GITHUB_TOKEN in Vercel and redeploy.' });
+    }
+    if (e.status === 403) {
+      return send(res, 500, { error: 'GitHub says the token is not allowed to write (403): ' + e.message + '. Set Repository permissions → Contents to "Read and write" on the token.' });
+    }
+    if (e.status === 404) {
+      return send(res, 500, { error: 'GitHub cannot see the repository with this token (404). Give the token access to the yuvraaj_portfolio repository.' });
     }
     return send(res, 500, { error: 'Server error: ' + e.message });
   }
