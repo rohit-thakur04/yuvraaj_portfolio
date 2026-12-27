@@ -78,6 +78,7 @@
       if (limit) posts = posts.slice(0, limit);
       if (!posts.length) { el.innerHTML = '<p class="blog-empty">New articles coming soon.</p>'; return; }
       el.innerHTML = posts.map(function (p) { return card(p, el.dataset.link); }).join('');
+      if (window.ydAnimate) window.ydAnimate(el);
     }).catch(function () {
       el.innerHTML = '<p class="blog-empty">Articles could not be loaded right now.</p>';
     });
@@ -161,6 +162,7 @@
         var others = posts.filter(function (x) { return x.slug !== p.slug; }).slice(0, 3);
         if (others.length) {
           more.innerHTML = others.map(function (x) { return card(x, 'post.html'); }).join('');
+          if (window.ydAnimate) window.ydAnimate(more);
         } else {
           more.closest('section').hidden = true;
         }
