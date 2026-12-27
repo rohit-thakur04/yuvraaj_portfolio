@@ -51,7 +51,7 @@
   tag('.dd-illus, .about-photo, .regions .map-figure', 'zoom');
 
   // staggered groups: children appear one after another
-  var GROUPS = '.cards, .dd-steps, .process-grid, .faq-list, .stats-grid, .city-list, .dd-highlights, .acq-grid, .pill-list, .contact-list, .ticks, .who-list, .post-grid';
+  var GROUPS = '.cards, .dd-steps, .process-grid, .faq-list, .stats-grid, .dd-highlights, .acq-grid, .post-grid';
   function staggerGroup(g) {
     Array.prototype.forEach.call(g.children, function (c, i) {
       c.classList.add('reveal');
